@@ -1,0 +1,68 @@
+# acen-center/docker-compose.yml
+version: "3.8"
+
+services:
+  # 1. PHP App Service
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: acen_app
+    restart: unless-stopped
+    working_dir: /var/www/html
+    volumes:
+      - ./:/var/www/html
+    networks:
+      - acen-network
+
+  # 2. Nginx Service
+  nginx:
+    image: nginx:alpine
+    container_name: acen_nginx
+    restart: unless-stopped
+    ports:
+      - "8000:80" # Chạy ở cổng 8000 trên máy của bạn
+    volumes:
+      - ./:/var/www/html
+      - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf
+    depends_on:
+      - app
+    networks:
+      - acen-network
+
+  # 3. Database Service
+  db:
+    image: mysql:8.0
+    container_name: acen_db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: acen_database
+      MYSQL_ROOT_PASSWORD: root_password
+      MYSQL_PASSWORD: user_password
+      MYSQL_USER: acen_user
+    volumes:
+      - dbdata:/var/lib/mysql
+    networks:
+      - acen-network
+    # Bỏ comment dòng dưới nếu bạn có file .sql cần import tự động lúc khởi tạo
+    # - ./database.sql:/docker-entrypoint-initdb.d/database.sql
+
+  pma:
+    image: phpmyadmin/phpmyadmin
+    container_name: acen_pma
+    restart: unless-stopped
+    environment:
+      PMA_HOST: db # Quan trọng: trỏ sang service db
+      PMA_USER: root
+      PMA_PASSWORD: root_password
+    ports:
+      - "8080:80" # Chạy ở cổng 8080
+    networks:
+      - acen-network
+
+networks:
+  acen-network:
+    driver: bridge
+
+volumes:
+  dbdata:
